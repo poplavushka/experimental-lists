@@ -1,0 +1,33 @@
+name: latin-square
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: latin_square
+      MYSQL_ROOT_PASSWORD: ${ROOT_PASSWORD:-local-demo-root}
+      MYSQL_USER: researcher
+      MYSQL_PASSWORD: ${APP_PASSWORD:-local-demo-app}
+    volumes:
+      - mysql_designs:/var/lib/mysql
+      - ./init:/docker-entrypoint-initdb.d:ro
+      - ./sql:/sql:ro
+    healthcheck:
+# проверяем доступ к представлению pcibex_trials
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -uresearcher latin_square -e 'SELECT * FROM pcibex_trials LIMIT 1' >/dev/null"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+  app:
+    build: .
+    environment:
+      DB_PASSWORD: ${APP_PASSWORD:-local-demo-app}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8015:8000"
+    volumes:
+      - ./data:/app/data:ro
+      - ./exports:/app/exports
+volumes:
+  mysql_designs:
